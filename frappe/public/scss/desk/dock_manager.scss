@@ -1,129 +1,63 @@
-.dock-manager {
+// "Ship This Order" -- a handover, not a confirm and not an editor. One line of framing, the
+// block under the path it belongs in, what the projection dropped, and a warning that the block
+// is not live yet and that the author's own arrangement is still on top of it.
+.dock-ship {
 	display: flex;
-	gap: var(--margin-lg);
+	flex-direction: column;
+	gap: var(--margin-md);
 
-	.ws-pane {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		gap: var(--margin-sm);
-		min-width: 0;
+	.dock-ship-lede code {
+		padding: 0 var(--padding-xs);
+		background-color: var(--bg-color);
+		border-radius: var(--border-radius-sm);
 	}
 
-	.ws-pane-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		min-height: 28px;
-		font-size: var(--text-md);
-		font-weight: 600;
-	}
+	// Copy is the only affordance on the block: no download, no "open hooks.py", no write path.
+	.dock-ship-code {
+		position: relative;
 
-	.ws-clear-all {
-		padding: 0;
-		font-size: var(--text-sm);
-		font-weight: normal;
-		color: var(--text-muted);
+		pre {
+			margin: 0;
+			padding: var(--padding-sm);
+			max-height: 320px;
+			overflow: auto;
+			font-size: var(--text-sm);
+			background-color: var(--bg-color);
+			border: 1px solid var(--border-color);
+			border-radius: var(--border-radius-md);
+		}
 
-		&:hover {
-			color: var(--text-color);
+		.dock-ship-copy {
+			position: absolute;
+			top: var(--padding-xs);
+			right: var(--padding-xs);
 		}
 	}
 
-	.ws-pane-sub {
+	.dock-ship-dropped {
+		margin: 0;
 		font-size: var(--text-sm);
-		color: var(--text-muted);
-		margin-top: calc(-1 * var(--margin-xs));
 	}
 
-	.ws-list {
-		flex: 1;
+	.dock-ship-warning {
 		display: flex;
-		flex-direction: column;
-		gap: var(--margin-xs);
-		min-height: 220px;
-		max-height: 360px;
-		overflow-y: auto;
+		align-items: flex-start;
+		gap: var(--margin-sm);
 		padding: var(--padding-sm);
-		border: 1px solid var(--border-color);
-		border-radius: var(--border-radius-md);
-		background-color: var(--subtle-fg);
-	}
-
-	// left pane reads like the sidebar selector preview
-	.ws-selection {
-		background-color: var(--card-bg);
-	}
-
-	.ws-empty {
-		margin: auto;
 		font-size: var(--text-sm);
-	}
-
-	.ws-item {
-		display: flex;
-		align-items: center;
-		gap: var(--margin-sm);
-		padding: var(--padding-xs) var(--padding-sm);
-		background-color: var(--card-bg);
-		border: 1px solid var(--border-color);
+		color: var(--text-color);
+		background-color: var(--yellow-50);
+		border: 1px solid var(--yellow-300);
 		border-radius: var(--border-radius-md);
 
-		.ws-item-handle {
-			display: inline-flex;
-			color: var(--text-muted);
-			cursor: grab;
-
-			&:active {
-				cursor: grabbing;
-			}
-		}
-
-		.ws-item-icon {
-			display: inline-flex;
-			align-items: center;
-
-			svg,
-			img {
-				width: 18px;
-				height: 18px;
-				border-radius: var(--border-radius-sm);
-			}
-		}
-
-		.ws-item-label {
+		p {
 			flex: 1;
-			font-size: var(--text-md);
+			margin: 0;
+		}
+
+		.dock-ship-clear {
+			flex-shrink: 0;
 			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
 		}
-
-		.ws-item-remove {
-			display: inline-flex;
-			align-items: center;
-			padding: 0;
-			border: none;
-			background: none;
-			color: var(--text-muted);
-			cursor: pointer;
-
-			&:hover {
-				color: var(--text-color);
-			}
-		}
-	}
-
-	// pool items are grab-draggable into the selection
-	.ws-pool-item {
-		cursor: grab;
-
-		&:active {
-			cursor: grabbing;
-		}
-	}
-
-	.ws-item-ghost {
-		opacity: 0.4;
 	}
 }

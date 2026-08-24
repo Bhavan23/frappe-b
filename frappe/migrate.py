@@ -22,6 +22,7 @@ from frappe.core.doctype.navbar_settings.navbar_settings import sync_standard_it
 from frappe.core.doctype.scheduled_job_type.scheduled_job_type import sync_jobs
 from frappe.database.schema import add_column
 from frappe.deferred_insert import save_to_db as flush_deferred_inserts
+from frappe.desk.doctype.dock.dock import report_dock_hook_problems
 from frappe.desk.notifications import clear_notifications
 from frappe.installer import reapply_disabled_app_state
 from frappe.modules.patch_handler import PatchType
@@ -120,7 +121,15 @@ class SiteMigration:
 
 	@atomic
 	def pre_schema_updates(self):
-		"""Executes `before_migrate` hooks"""
+		"""Registers modules declared since the last migrate, then executes `before_migrate` hooks"""
+		from frappe.installer import sync_module_defs
+
+		# Before the hooks, and before either patch pass, because everything downstream that
+		# names a module -- a patch, a workspace, a module sidebar -- needs the row to exist
+		# first. A module an app added after it was installed has none until this runs.
+		if added := sync_module_defs():
+			print(f"Registered new modules: {comma_and(added, add_quotes=False)}")
+
 		overrides = defaultdict(list)
 		for app in frappe.get_installed_apps():
 			for fn in frappe.get_hooks("before_migrate", app_name=app):
@@ -207,6 +216,10 @@ class SiteMigration:
 
 		print("Applying state of disabled apps again...")
 		reapply_disabled_app_state()
+
+		# Last, so that everything a dock row can name -- modules, workspaces -- is already
+		# synced and a row is only reported when it really names nothing.
+		report_dock_hook_problems()
 
 	def required_services_running(self) -> bool:
 		"""Return True if all required services are running. Return False and print

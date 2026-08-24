@@ -2,56 +2,74 @@ frappe.ui.SidebarHeader = class SidebarHeader {
 	constructor(sidebar) {
 		this.sidebar = sidebar;
 		this.sidebar_wrapper = $(".body-sidebar");
-		this.drop_down_expanded = false;
-		this.title = this.get_display_title();
-		// with the dock active it owns workspace switching, so the header dropdown drops the inline
-		// selector list (the dock has it); the workspace picker dialog is added below in both modes
-		this.dock_active = sidebar.workspace_dock_enabled();
-		this.dropdown_items = this.build_dropdown_items();
 		this.make();
+		this.setup_menu();
 	}
-	// Workspaces (the shared selector set, owned by Sidebar) then the Apps section, and finally the
-	// "My Workspaces" picker dialog -- the same entry as the user menu, so it's reachable here too.
-	build_dropdown_items() {
-		let items = this.dock_active ? [] : this.sidebar.get_workspace_selector_items();
 
-		let apps_section = this.fetch_apps();
-		if (apps_section) items.push(apps_section);
-		items.push({
-			name: "workspace-selector",
-			label: __("Manage Dock"),
-			icon: "monitor",
-			onClick: () => new frappe.ui.DockManager(),
-		});
-
-		return items;
+	// The module on screen changed, so the header names a different one. The node itself stays
+	// put and only its text is rewritten -- `frappe.ui.create_menu` binds to the element it is
+	// given and registers a document-level listener per call, so a header rebuilt on every
+	// navigation would leave its menu pointing at a node that is no longer in the document and
+	// add a listener each time. `Sidebar.refresh_header` is what keeps one header for the life
+	// of the desk; this is the whole of what it has to say between modules.
+	refresh() {
+		this.title = this.get_display_title();
+		this.set_header_icon();
+		this.$header_title.text(__(this.title));
 	}
-	fetch_apps() {
-		let apps = (frappe.boot.app_data || []).filter((app) => app.on_apps_screen);
-		if (!apps.length) return null;
 
-		let items = apps.map((app) => {
-			let logo = Array.isArray(app.app_logo_url) ? app.app_logo_url[0] : app.app_logo_url;
-			return {
-				name: app.app_name,
-				label: app.app_title,
-				// an app that ships no workspaces has no declared route either -- it lands on its
-				// first module sidebar instead (see app_landing_route)
-				url: this.sidebar.app_landing_route(app),
-				icon_url: logo,
-				// no logo declared -> render an alphabet icon, matching the desktop apps screen
-				icon_html: logo
-					? undefined
-					: frappe.utils.desktop_icon(app.app_title, "gray", "sm", "Solid"),
-			};
+	// What the header's own menu offers: things that are about the sidebar in front of you.
+	// Switching between sidebars is the dock's, and arranging the dock is the user menu's --
+	// this is neither, which is why it is not either of those menus.
+	menu_items() {
+		return [
+			{
+				name: "edit-sidebar",
+				label: __("Edit Sidebar"),
+				icon: "pencil",
+				// Re-run on every open, so it tracks the sidebar you are looking at rather than
+				// the one the menu was built in -- which is the whole reason the header keeps
+				// one menu instead of one per module.
+				condition: () => !!this.sidebar.current_module,
+				// The editor is lazy (not in the desk bundle); pull it in on click, then
+				// open this module's sidebar in it.
+				onClick: () =>
+					frappe
+						.require("arrangement_editor.bundle.js")
+						.then(() => new frappe.ui.SidebarManager())
+						.catch((e) => {
+							console.error(
+								"SidebarHeader: failed to load arrangement_editor.bundle.js",
+								e
+							);
+							frappe.ui.toast({
+								message: __(
+									"Could not open the sidebar editor. Please refresh the page."
+								),
+								type: "error",
+							});
+						}),
+			},
+		];
+	}
+
+	setup_menu() {
+		frappe.ui.create_menu({
+			parent: this.wrapper,
+			menu_items: this.menu_items(),
+			onShow: this.toggle_active,
+			onHide: this.toggle_active,
+			onItemClick: this.toggle_active,
 		});
+	}
 
-		return {
-			name: "apps",
-			label: __("Apps"),
-			icon: "layout-grid",
-			items,
-		};
+	// The header wears the open state while its menu is up -- except when the sidebar is
+	// collapsed to icons, where there is no header to light up.
+	toggle_active(wrapper) {
+		$(wrapper).toggleClass("active-sidebar");
+		if (!frappe.app.sidebar.sidebar_expanded) {
+			$(wrapper).removeClass("active-sidebar");
+		}
 	}
 	get_help_siblings() {
 		const navbar_settings = frappe.boot.navbar_settings;
@@ -102,12 +120,11 @@ frappe.ui.SidebarHeader = class SidebarHeader {
 
 	make() {
 		$(".sidebar-header").remove();
+		this.title = this.get_display_title();
 		this.set_header_icon();
 		$(
 			frappe.render_template("sidebar_header", {
 				workspace_title: this.title,
-				header_icon: this.header_icon,
-				header_bg_color: this.header_stroke_color,
 			})
 		).prependTo(this.sidebar_wrapper);
 		this.wrapper = $(".sidebar-header");
@@ -115,33 +132,30 @@ frappe.ui.SidebarHeader = class SidebarHeader {
 		this.$drop_icon = this.wrapper.find(".drop-icon");
 		this.toggle_width(this.sidebar.sidebar_expanded);
 	}
-	// The header shows the app the current sidebar belongs to. Custom / app-less / module sidebars
-	// have no owning app, so fall back to the workspace title (private workspaces are stored as
-	// `${title}-${for_user}`; show just the title).
+	// The header names the module whose sidebar is on screen -- the sidebar belongs to a module,
+	// so it should say which one. It used to show the owning app's title and fall back to the
+	// module only when there was no app, which meant every module in an app shared one header:
+	// "Frappe Framework" whether you were in Core, Website or Integrations.
+	//
+	// The app is still identifiable from the logo and the dock; the header is where the module
+	// goes. `label` is the Sidebar's title, which an app (or a customization) may override,
+	// falling back to the module name itself.
 	get_display_title() {
-		let app = this.sidebar.get_sidebar_app();
-		if (app) return app.app_title;
-
-		let workspace = frappe.workspaces[frappe.router.slug(this.sidebar.sidebar_title)];
-		if (workspace && !workspace.public && workspace.for_user) {
-			return workspace.title;
-		}
-		return this.sidebar.sidebar_title;
+		return (
+			this.sidebar.sidebar_data?.label ||
+			this.sidebar.current_module ||
+			this.sidebar.get_sidebar_app()?.app_title
+		);
 	}
+	// The module's own icon, used by the onboarding widget. An authored `header_icon`, else a
+	// letter icon from its title -- the same pair the rail uses. There is no app-logo fallback:
+	// an app's logo was never this module's icon, and the one that stood in was whichever app
+	// happened to be installed first.
 	set_header_icon() {
-		let workspace = frappe.workspaces[frappe.router.slug(this.sidebar.sidebar_title)];
-		if (this.sidebar.sidebar_data?.from_module) {
-			// auto-generated module sidebars have no real icon; render a letter icon from the
-			// title (matching the desktop apps screen) instead of the default app logo.
-			this.header_icon = frappe.utils.desktop_icon(this.sidebar.sidebar_title, "gray", "sm");
-		} else if (workspace?.icon) {
-			this.header_icon = frappe.utils.icon(workspace.icon, "md");
-		} else {
-			this.header_icon = `<img src=${this.get_default_icon()}></img>`;
-		}
-	}
-	get_default_icon() {
-		return frappe.boot.app_data[0].app_logo_url;
+		const sidebar = this.sidebar.sidebar_data;
+		this.header_icon = sidebar?.header_icon
+			? frappe.utils.icon(sidebar.header_icon, "md")
+			: frappe.utils.desktop_icon(this.title || "", "gray", "sm");
 	}
 
 	setup_hover() {

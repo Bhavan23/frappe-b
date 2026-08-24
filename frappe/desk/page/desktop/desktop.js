@@ -86,15 +86,18 @@ class DesktopPage {
 				label: app.app_title,
 				logo_url: app.app_logo_url,
 			};
-			const $icon = $(frappe.render_template("desktop_icon", { icon: icon_data }));
-			if (app.route.startsWith("http")) {
-				$icon.attr("target", "_blank");
-			}
-			$icon.attr("href", app.route);
-			$grid.append($icon);
+			this.add_icon($grid, icon_data, app.route);
 		});
 
 		$('[data-toggle="tooltip"]').tooltip({ placement: "bottom" });
+	}
+	add_icon($grid, icon_data, route) {
+		const $icon = $(frappe.render_template("desktop_icon", { icon: icon_data }));
+		if (route.startsWith("http")) {
+			$icon.attr("target", "_blank");
+		}
+		$icon.attr("href", route);
+		$grid.append($icon);
 	}
 	setup() {
 		$(document).trigger("desktop_screen", { desktop: this });
